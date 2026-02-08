@@ -1,0 +1,596 @@
+version: 1
+schema_name: UDS_TC_SERVICE_DEFINITIONS
+common:
+  enums:
+    ADDRESSING:
+    - PHYSICAL
+    - FUNCTIONAL
+    REQUIRED_SESSION:
+    - DEFAULT
+    - EXTENDED
+    - PROGRAMMING
+    - ANY
+    REQUIRED_SECURITY:
+    - NONE
+    - LEVEL1
+    - LEVEL2
+    EXPECTED_RESPONSE_TYPE:
+    - POSITIVE
+    - NEGATIVE
+    IDENTIFIER_TYPE:
+    - DID
+    - RID
+    - IOID
+  defaults:
+    ADDRESSING: PHYSICAL
+    REQUIRED_SESSION: ''
+    REQUIRED_SECURITY: ''
+    MAX_WAIT_MS: 2000
+    HOLD_TIME_MS: ''
+    POLL_INTERVAL_MS: ''
+    EXPECTED_RESPONSE_TYPE: POSITIVE
+    EXPECTED_NRC: ''
+    EXPECTED_DATA_LENGTH: ''
+    EXPECTED_DATA_PATTERN: ''
+    EXPECTED_VALUE_RULE: ''
+    ALLOW_RESPONSE_PENDING: ''
+  sessions:
+    DEFAULT:
+      uds_value_hex: '0x01'
+      name: Default Session
+      description: UDS DiagnosticSessionControl(0x10) sub-function 0x01. Normal diagnostics;
+        often limited access.
+    PROGRAMMING:
+      uds_value_hex: '0x02'
+      name: Programming Session
+      description: UDS DiagnosticSessionControl(0x10) sub-function 0x02. Used for
+        flashing/download; typically requires SecurityAccess.
+    EXTENDED:
+      uds_value_hex: '0x03'
+      name: Extended Diagnostic Session
+      description: UDS DiagnosticSessionControl(0x10) sub-function 0x03. Expanded
+        diagnostics and control functions.
+    ANY:
+      uds_value_hex: null
+      name: Any/No restriction
+      description: Not a UDS session value. Means the service/testcase does not require
+        a specific session (it will use current session).
+services:
+  '0x10':
+    name: DIAGNOSTIC_SESSION_CONTROL
+    description: Diagnostic Session Control
+    required_fields:
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    hidden_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    - WRITE_DATA
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    - ALLOW_RESPONSE_PENDING
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    defaults:
+      ADDRESSING: PHYSICAL
+      MAX_WAIT_MS: 2000
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+    allowed:
+      CONTROL_OPTION:
+      - START_DEFAULT_SESSION
+      - START_EXTENDED_SESSION
+      - INVALID_SESSION
+      SUBFUNCTION_BY_CONTROL_OPTION:
+        START_DEFAULT_SESSION: '0x01'
+        START_EXTENDED_SESSION: '0x03'
+        INVALID_SESSION: '0x99'
+    notes:
+    - 0x10은 보통 UTILITY(전이/준비용)로 사용합니다.
+    - TC_ROLE=UTILITY인 경우 리포트에서 제외하고 PreCondition으로만 실행하도록 권장합니다.
+    supported_sessions:
+    - DEFAULT
+    - PROGRAMMING
+    - EXTENDED
+  '0x27':
+    name: SECURITY_ACCESS
+    description: Security Access (Seed/Key)
+    required_fields:
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - REQUIRED_SESSION
+    hidden_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    - ALLOW_RESPONSE_PENDING
+    - REQUIRED_SECURITY
+    defaults:
+      ADDRESSING: PHYSICAL
+      MAX_WAIT_MS: 3000
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      REQUIRED_SESSION: EXTENDED
+    allowed:
+      CONTROL_OPTION:
+      - REQUEST_SEED
+      - SEND_KEY
+      - SEND_WRONG_KEY
+      SUBFUNCTION_BY_CONTROL_OPTION:
+        REQUEST_SEED: '0x11'
+        SEND_KEY: '0x12'
+        SEND_WRONG_KEY: '0x12'
+    notes:
+    - SEND_KEY/WRONG_KEY의 차이는 WRITE_DATA(키 데이터) 또는 툴의 키 생성 로직(config/외부 DLL 등)에 의해
+      결정됩니다.
+    - 보안 레벨은 계층 구조가 아닙니다(LEVEL2가 LEVEL1을 포함하지 않음).
+    supported_sessions:
+    - PROGRAMMING
+    - EXTENDED
+  '0x22':
+    name: READ_DATA_BY_IDENTIFIER
+    description: ReadDataByIdentifier (DID)
+    required_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - SUBFUNCTION
+    - WRITE_DATA
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - CONTROL_OPTION
+    - ALLOW_RESPONSE_PENDING
+    defaults:
+      IDENTIFIER_TYPE: DID
+      ADDRESSING: PHYSICAL
+      MAX_WAIT_MS: 2000
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+    allowed:
+      IDENTIFIER_TYPE:
+      - DID
+      EXPECTED_DATA_PATTERN:
+      - PATTERN_MATCH
+      EXPECTED_VALUE_RULE:
+      - VIN_ASCII_CHECK
+      - SHOULD_EQUAL_LAST_WRITTEN
+    notes:
+    - Expected_Data_Pattern=PATTERN_MATCH는 SID+Identifier Echo만 확인하고 데이터는 비교하지 않습니다.
+    - SHOULD_EQUAL_LAST_WRITTEN은 이전 Write(0x2E)의 값을 상태로 기억해야 동작합니다.
+    supported_sessions:
+    - DEFAULT
+    - EXTENDED
+  '0x2E':
+    name: WRITE_DATA_BY_IDENTIFIER
+    description: WriteDataByIdentifier (DID)
+    required_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    - WRITE_DATA
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - SUBFUNCTION
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - CONTROL_OPTION
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - ALLOW_RESPONSE_PENDING
+    defaults:
+      IDENTIFIER_TYPE: DID
+      ADDRESSING: PHYSICAL
+      MAX_WAIT_MS: 2000
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+    allowed:
+      IDENTIFIER_TYPE:
+      - DID
+      EXPECTED_VALUE_RULE:
+      - SHOULD_EQUAL_LAST_WRITTEN
+    notes:
+    - 0x2E는 보통 Followup_TC_ID로 0x22 Read를 연결하여 '실제로 써졌는지' 검증합니다.
+    supported_sessions:
+    - EXTENDED
+  '0x2F':
+    name: INPUT_OUTPUT_CONTROL
+    description: InputOutputControl (IO Control)
+    required_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - WRITE_DATA
+    - HOLD_TIME_MS
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    hidden_fields:
+    - POLL_INTERVAL_MS
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    - ALLOW_RESPONSE_PENDING
+    defaults:
+      IDENTIFIER_TYPE: IOID
+      ADDRESSING: PHYSICAL
+      MAX_WAIT_MS: 2000
+      HOLD_TIME_MS: 1000
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+    allowed:
+      IDENTIFIER_TYPE:
+      - IOID
+      CONTROL_OPTION:
+      - RETURN_CONTROL_TO_ECU
+      - SHORT_TERM_ADJUSTMENT
+      - FREEZE_CURRENT_STATE
+      SUBFUNCTION_BY_CONTROL_OPTION:
+        RETURN_CONTROL_TO_ECU: '0x00'
+        FREEZE_CURRENT_STATE: '0x02'
+        SHORT_TERM_ADJUSTMENT: '0x03'
+    notes:
+    - 강제구동은 일반적으로 SHORT_TERM_ADJUSTMENT(0x03)로 수행하고, Cleanup으로 RETURN_CONTROL_TO_ECU(0x00)를
+      사용합니다.
+    - HOLD_TIME_MS는 강제 상태를 유지하는 시간이며, 유지 후 Cleanup 수행을 권장합니다.
+    supported_sessions:
+    - EXTENDED
+  '0x31':
+    name: ROUTINE_CONTROL
+    description: RoutineControl (Start/Stop/Results)
+    required_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - WRITE_DATA
+    - POLL_INTERVAL_MS
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_VALUE_RULE
+    - ALLOW_RESPONSE_PENDING
+    hidden_fields:
+    - HOLD_TIME_MS
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    defaults:
+      IDENTIFIER_TYPE: RID
+      ADDRESSING: PHYSICAL
+      MAX_WAIT_MS: 5000
+      POLL_INTERVAL_MS: 200
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      ALLOW_RESPONSE_PENDING: true
+    allowed:
+      IDENTIFIER_TYPE:
+      - RID
+      CONTROL_OPTION:
+      - START_ROUTINE
+      - REQUEST_ROUTINE_RESULTS
+      - STOP_ROUTINE
+      SUBFUNCTION_BY_CONTROL_OPTION:
+        START_ROUTINE: '0x01'
+        STOP_ROUTINE: '0x02'
+        REQUEST_ROUTINE_RESULTS: '0x03'
+      EXPECTED_VALUE_RULE:
+      - EXPECTED_ROUTINE_RESULT
+    notes:
+    - REQUEST_ROUTINE_RESULTS는 POLL_INTERVAL_MS 간격으로 반복 요청하여 완료를 기다릴 수 있습니다.
+    - ALLOW_RESPONSE_PENDING=TRUE이면 0x78(ResponsePending)을 Max_Wait 내에서 허용합니다.
+    supported_sessions:
+    - EXTENDED
+  '0x14':
+    name: CLEAR_DIAGNOSTIC_INFORMATION
+    description: ClearDiagnosticInformation (ClearDTC)
+    supported_sessions:
+    - DEFAULT
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+      IDENTIFIER_TYPE: DTC_GROUP
+    required_fields:
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    - WRITE_DATA
+    allowed:
+      IDENTIFIER_TYPE:
+      - DTC_GROUP
+    notes:
+    - ClearDTC는 보통 groupOfDTC(3-byte) 또는 0xFFFFFF(모든 DTC)로 요청합니다.
+    - 본 템플릿에서는 IDENTIFIER에 0xFFFFFF 같은 3-byte 값을 0xFFFFFF 형태로 입력합니다.
+  '0x19':
+    name: READ_DTC_INFORMATION
+    description: ReadDTCInformation
+    supported_sessions:
+    - DEFAULT
+    - EXTENDED
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+    required_fields:
+    - SUBFUNCTION
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    - WRITE_DATA
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - CONTROL_OPTION
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    allowed:
+      EXPECTED_DATA_PATTERN:
+      - PATTERN_MATCH
+    notes:
+    - '0x19는 SubFunction에 따라 요청 파라미터(예: StatusMask, SeverityMask, SnapshotRecord 등)가
+      달라집니다.'
+    - '본 템플릿에서는 추가 파라미터를 WRITE_DATA에 hex 문자열로 넣습니다(예: FF).'
+  '0x20':
+    name: STOP_DIAGNOSTIC_SESSION
+    description: StopDiagnosticSession (OEM)
+    supported_sessions:
+    - DEFAULT
+    - PROGRAMMING
+    - EXTENDED
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+    required_fields: []
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    - WRITE_DATA
+    allowed: {}
+    notes:
+    - 0x20은 OEM 정의 서비스일 수 있습니다. 파라미터 없이 요청하는 형태로 구성했습니다.
+  '0x34':
+    name: REQUEST_DOWNLOAD
+    description: RequestDownload
+    supported_sessions:
+    - PROGRAMMING
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+      REQUIRED_SESSION: PROGRAMMING
+      REQUIRED_SECURITY: L1
+    required_fields:
+    - WRITE_DATA
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    allowed: {}
+    notes:
+    - RequestDownload(0x34)의 파라미터(DFI, ALFI, MemoryAddress, MemorySize)는 프로젝트 사양에
+      따라 달라집니다.
+    - 본 템플릿에서는 모든 파라미터를 WRITE_DATA(hex 문자열)로 직접 입력합니다.
+  '0x35':
+    name: REQUEST_UPLOAD
+    description: RequestUpload
+    supported_sessions:
+    - PROGRAMMING
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+      REQUIRED_SESSION: PROGRAMMING
+      REQUIRED_SECURITY: L1
+    required_fields:
+    - WRITE_DATA
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    allowed: {}
+    notes:
+    - RequestUpload(0x35)도 0x34와 유사하게 DFI/ALFI/Address/Size 등을 포함합니다.
+    - 본 템플릿에서는 WRITE_DATA에 파라미터를 hex 문자열로 입력합니다.
+  '0x36':
+    name: TRANSFER_DATA
+    description: TransferData
+    supported_sessions:
+    - PROGRAMMING
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+      REQUIRED_SESSION: PROGRAMMING
+      REQUIRED_SECURITY: L1
+    required_fields:
+    - WRITE_DATA
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    allowed: {}
+    notes:
+    - TransferData(0x36) 요청은 BlockSequenceCounter(1 byte) + Data 로 구성됩니다.
+    - '본 템플릿에서는 WRITE_DATA에 BSC+DATA를 붙인 hex 문자열로 입력합니다(예: 01AABBCCDD).'
+  '0x37':
+    name: REQUEST_TRANSFER_EXIT
+    description: RequestTransferExit
+    supported_sessions:
+    - PROGRAMMING
+    defaults:
+      ADDRESSING: PHYSICAL
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      MAX_WAIT_MS: 2000
+      REQUIRED_SESSION: PROGRAMMING
+      REQUIRED_SECURITY: L1
+    required_fields: []
+    optional_fields:
+    - ADDRESSING
+    - MAX_WAIT_MS
+    - REQUIRED_SESSION
+    - REQUIRED_SECURITY
+    - EXPECTED_RESPONSE_TYPE
+    - EXPECTED_NRC
+    - EXPECTED_DATA_LENGTH
+    - EXPECTED_DATA_PATTERN
+    - EXPECTED_VALUE_RULE
+    - WRITE_DATA
+    hidden_fields:
+    - HOLD_TIME_MS
+    - POLL_INTERVAL_MS
+    - ALLOW_RESPONSE_PENDING
+    - SUBFUNCTION
+    - CONTROL_OPTION
+    - IDENTIFIER_TYPE
+    - IDENTIFIER
+    allowed: {}
+    notes:
+    - 'RequestTransferExit(0x37)는 옵션 파라미터(예: TransferRequestParameterRecord)가 있을 수
+      있습니다.'
+    - 본 템플릿에서는 옵션 파라미터를 WRITE_DATA로 입력할 수 있게 열어 둡니다.
+  '0x3E':
+    name: TesterPresent
+    supported_sessions:
+    - DEFAULT
+    - PROGRAMMING
+    - EXTENDED
+    required_fields:
+    - SERVICE_ID
+    - SUBFUNCTION
+    optional_fields: []
+    hidden_fields: []
+    defaults:
+      ADDRESSING: PHYSICAL
+      REQUIRED_SESSION: ANY
+      REQUIRED_SECURITY: NONE
+      MAX_WAIT_MS: 300
+      ALLOW_RESPONSE_PENDING: false
+      EXPECTED_RESPONSE_TYPE: POSITIVE
+      EXPECTED_DATA_PATTERN: 7E 00
+    allowed:
+      SUBFUNCTION:
+      - '0x00'
+      - '0x80'
+    rules:
+    - when:
+        SUBFUNCTION: '0x80'
+      set:
+        EXPECTED_RESPONSE_TYPE: NO_RESPONSE
+        EXPECTED_DATA_PATTERN: ''
+        EXPECTED_NRC: ''
